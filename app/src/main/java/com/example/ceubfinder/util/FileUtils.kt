@@ -2,6 +2,7 @@ package com.example.ceubfinder.util
 
 import android.content.Context
 import android.net.Uri
+import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
 
@@ -20,5 +21,18 @@ object FileUtils {
             e.printStackTrace()
             null
         }
+    }
+
+    fun createCameraImageFile(context: Context): File {
+        val fileName = "ceub_foto_${System.currentTimeMillis()}.jpg"
+        return File(context.filesDir, fileName)
+    }
+
+    fun getUriForFile(context: Context, file: File): Uri {
+        return FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
+        )
     }
 }

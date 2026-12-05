@@ -1,5 +1,6 @@
 package com.example.ceubfinder
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,11 +11,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.navigation.NavType
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
+import com.example.ceubfinder.activities.CadastroActivity
+import com.example.ceubfinder.activities.DetalheActivity
+import com.example.ceubfinder.activities.ListagemActivity
 import com.example.ceubfinder.data.database.CeubDatabaseHelper
 import com.example.ceubfinder.ui.screens.admin.*
 import com.example.ceubfinder.ui.screens.publico.*
@@ -40,7 +43,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun CeubFinderAppNavHost() {
     val navController = rememberNavController()
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val dbHelper = remember { CeubDatabaseHelper(context) }
 
     NavHost(
@@ -51,14 +54,18 @@ fun CeubFinderAppNavHost() {
             IncioScreen(
                 dbHelper = dbHelper,
                 onNavigateToSearch = { query, categoryId ->
-                    val qParam = if (!query.isNullOrBlank()) "query=$query" else ""
-                    val cParam = if (categoryId != null && categoryId > 0L) "categoryId=$categoryId" else ""
-                    val params = listOf(qParam, cParam).filter { it.isNotBlank() }.joinToString("&")
-                    val route = if (params.isNotBlank()) "buscar?$params" else "buscar"
-                    navController.navigate(route)
+                    val intent = Intent(context, ListagemActivity::class.java).apply {
+                        query?.let { putExtra(ListagemActivity.EXTRA_QUERY, it) }
+                        categoryId?.let { putExtra(ListagemActivity.EXTRA_CATEGORY_ID, it) }
+                    }
+                    context.startActivity(intent)
                 },
                 onNavigateToDetail = { objetoId ->
-                    navController.navigate("detalhe/$objetoId")
+                    context.startActivity(
+                        Intent(context, DetalheActivity::class.java).apply {
+                            putExtra(DetalheActivity.EXTRA_OBJETO_ID, objetoId)
+                        }
+                    )
                 },
                 onNavigateToInfo = {
                     navController.navigate("informacoes")
@@ -66,46 +73,6 @@ fun CeubFinderAppNavHost() {
                 onNavigateToLogin = {
                     navController.navigate("login_adm")
                 }
-            )
-        }
-
-        composable(
-            route = "buscar?query={query}&categoryId={categoryId}",
-            arguments = listOf(
-                navArgument("query") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                },
-                navArgument("categoryId") {
-                    type = NavType.LongType
-                    defaultValue = -1L
-                }
-            )
-        ) { backStackEntry ->
-            val query = backStackEntry.arguments?.getString("query")
-            val catIdArg = backStackEntry.arguments?.getLong("categoryId") ?: -1L
-            val categoryId = if (catIdArg != -1L) catIdArg else null
-            BuscarScreen(
-                dbHelper = dbHelper,
-                initialQuery = query,
-                initialCategoryId = categoryId,
-                onNavigateToDetail = { objetoId ->
-                    navController.navigate("detalhe/$objetoId")
-                },
-                onBack = { navController.popBackStack() }
-            )
-        }
-
-        composable(
-            route = "detalhe/{objetoId}",
-            arguments = listOf(navArgument("objetoId") { type = NavType.LongType })
-        ) { backStackEntry ->
-            val objetoId = backStackEntry.arguments?.getLong("objetoId") ?: 0L
-            DetalheObjetoScreen(
-                dbHelper = dbHelper,
-                objetoId = objetoId,
-                onBack = { navController.popBackStack() }
             )
         }
 
@@ -130,7 +97,7 @@ fun CeubFinderAppNavHost() {
             DashboardAdmScreen(
                 dbHelper = dbHelper,
                 onNavigateToCadastro = {
-                    navController.navigate("cadastro_adm")
+                    context.startActivity(Intent(context, CadastroActivity::class.java))
                 },
                 onNavigateToGerenciamento = {
                     navController.navigate("gerenciamento_adm")
@@ -146,27 +113,15 @@ fun CeubFinderAppNavHost() {
             )
         }
 
-        composable(
-            route = "cadastro_adm?objetoId={objetoId}",
-            arguments = listOf(navArgument("objetoId") {
-                type = NavType.LongType
-                defaultValue = -1L
-            })
-        ) { backStackEntry ->
-            val objetoId = backStackEntry.arguments?.getLong("objetoId") ?: -1L
-            CadastroObjetoScreen(
-                dbHelper = dbHelper,
-                objetoIdToEdit = if (objetoId != -1L) objetoId else null,
-                onSaveFinished = { navController.popBackStack() },
-                onBack = { navController.popBackStack() }
-            )
-        }
-
         composable("gerenciamento_adm") {
             GerenciamentoScreen(
                 dbHelper = dbHelper,
                 onNavigateToEdit = { objetoId ->
-                    navController.navigate("cadastro_adm?objetoId=$objetoId")
+                    context.startActivity(
+                        Intent(context, CadastroActivity::class.java).apply {
+                            putExtra(CadastroActivity.EXTRA_OBJETO_ID, objetoId)
+                        }
+                    )
                 },
                 onBack = { navController.popBackStack() }
             )

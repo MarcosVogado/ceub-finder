@@ -1,6 +1,8 @@
 package com.example.ceubfinder.ui.screens.admin
 
+import android.content.Intent
 import android.net.Uri
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,7 +24,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import coil.compose.AsyncImage
+import com.example.ceubfinder.activities.CadastroActivity
 import com.example.ceubfinder.data.database.CeubDatabaseHelper
 import com.example.ceubfinder.util.FileUtils
 import java.io.File
@@ -147,8 +152,19 @@ fun DashboardAdmScreen(
     onNavigateToHistorico: () -> Unit,
     onLogout: () -> Unit
 ) {
-    // Re-fetch objects fresh on every composition to ensure dashboard indicators reflect actual SQLite state
-    val todosObjetos = dbHelper.getAllObjetosAdmin()
+    val context = LocalContext.current
+    var compositionKey by remember { mutableIntStateOf(0) }
+
+    DisposableEffect(context) {
+        val activity = context as? ComponentActivity
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) compositionKey++
+        }
+        activity?.lifecycle?.addObserver(observer)
+        onDispose { activity?.lifecycle?.removeObserver(observer) }
+    }
+
+    val todosObjetos = remember(compositionKey) { dbHelper.getAllObjetosAdmin() }
     val disponiveisCount = todosObjetos.count { it.status == "DISPONIVEL" }
     val devolvidosCount = todosObjetos.count { it.status == "DEVOLVIDO" }
     val totalCount = todosObjetos.size
@@ -184,7 +200,6 @@ fun DashboardAdmScreen(
                 )
             }
 
-            // Indicators Grid / Row
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -211,7 +226,6 @@ fun DashboardAdmScreen(
                 }
             }
 
-            // Action Buttons
             item {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -291,7 +305,6 @@ fun CadastroObjetoScreen(
     var fotoPath by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    // Load existing object if editing
     LaunchedEffect(objetoIdToEdit) {
         if (objetoIdToEdit != null && objetoIdToEdit > 0) {
             dbHelper.getObjetoById(objetoIdToEdit)?.let { obj ->
@@ -307,7 +320,6 @@ fun CadastroObjetoScreen(
         }
     }
 
-    // Android Photo Picker using PickVisualMedia
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
@@ -343,7 +355,6 @@ fun CadastroObjetoScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
-                // Photo selection
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -389,7 +400,6 @@ fun CadastroObjetoScreen(
                 )
             }
 
-            // Category selector chips
             item {
                 Text(text = "Categoria *", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
@@ -470,7 +480,6 @@ fun CadastroObjetoScreen(
             item {
                 Button(
                     onClick = {
-                        // Date validation: check if non-blank and basic length/format
                         val dateValid = dataEncontrado.isNotBlank() && dataEncontrado.length >= 8
                         if (nome.isBlank() || localEspecifico.isBlank() || dataEncontrado.isBlank()) {
                             errorMessage = "Preencha todos os campos obrigatórios (*)."
@@ -521,11 +530,22 @@ fun GerenciamentoScreen(
     onNavigateToEdit: (Long) -> Unit,
     onBack: () -> Unit
 ) {
-    var selectedTab by remember { mutableStateOf(0) } // 0: Disponíveis, 1: Devolvidos
-    var refreshKey by remember { mutableStateOf(0) }
+    val context = LocalContext.current
+    var selectedTab by remember { mutableStateOf(0) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var compositionKey by remember { mutableIntStateOf(0) }
+
+    DisposableEffect(context) {
+        val activity = context as? ComponentActivity
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) compositionKey++
+        }
+        activity?.lifecycle?.addObserver(observer)
+        onDispose { activity?.lifecycle?.removeObserver(observer) }
+    }
 
     val statusFilter = if (selectedTab == 0) "DISPONIVEL" else "DEVOLVIDO"
-    val objetos = remember(selectedTab, refreshKey) {
+    val objetos = remember(selectedTab, refreshKey, compositionKey) {
         dbHelper.getAllObjetosAdmin(statusFilter)
     }
 
